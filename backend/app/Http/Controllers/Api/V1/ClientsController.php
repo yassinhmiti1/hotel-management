@@ -3,79 +3,100 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\Client;
+use App\Models\Clients;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
-class ClientController extends Controller
+class ClientsController extends Controller
 {
-    public function index()
+    public function index(): JsonResponse
     {
-        return response()->json(
-            Client::with('user')->get()
-        );
+        return response()->json([
+            'success' => true,
+            'data' => Clients::with('user')->get(),
+        ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'user_id' => 'nullable|exists:users,id',
-            'first_name' => 'required|string|max:255',
-            'last_name' => 'required|string|max:255',
-            'phone' => 'required|string|max:20',
-            'address' => 'nullable|string',
-            'identity_type' => 'required|in:CIN,Passport,Resident_Card',
-            'identity_number' => 'required|string|max:100'
+            'user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'first_name' => ['required', 'string', 'max:100'],
+            'last_name' => ['required', 'string', 'max:100'],
+            'phone' => ['required', 'string', 'max:30'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'identity_type' => ['required', Rule::in(['CIN', 'Passport', 'Resident_Card'])],
+            'identity_number' => [
+                'required',
+                'string',
+                'max:50',
+                Rule::unique('clients')->where(
+                    fn ($query) => $query->where('identity_type', $request->input('identity_type'))
+                ),
+            ],
         ]);
 
-        $client = Client::create($data);
+        $client = Clients::create($data);
 
         return response()->json([
             'message' => 'Client created successfully',
-            'client' => $client
+            'client' => $client->load('user'),
         ], 201);
     }
 
-    public function show(string $id)
+    public function show(string $id): JsonResponse
     {
-        $client = Client::with('user')->findOrFail($id);
-
-        return response()->json($client);
+        return response()->json(
+            Clients::with('user', 'reservations.room.roomType')->findOrFail($id)
+        );
     }
 
-    public function update(Request $request, string $id)
+    public function update(Request $request, string $id): JsonResponse
     {
-        $client = Client::findOrFail($id);
+        $client = Clients::findOrFail($id);
 
         $data = $request->validate([
-            'user_id' => 'sometimes|nullable|exists:users,id',
-            'first_name' => 'sometimes|required|string|max:255',
-            'last_name' => 'sometimes|required|string|max:255',
-            'phone' => 'sometimes|required|string|max:20',
-            'address' => 'sometimes|nullable|string',
-            'identity_type' => [
+            'user_id' => ['sometimes', 'nullable', 'integer', 'exists:users,id'],
+            'first_name' => ['sometimes', 'required', 'string', 'max:100'],
+            'last_name' => ['sometimes', 'required', 'string', 'max:100'],
+            'phone' => ['sometimes', 'required', 'string', 'max:30'],
+            'address' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'identity_type' => ['sometimes', 'required', Rule::in(['CIN', 'Passport', 'Resident_Card'])],
+            'identity_number' => [
                 'sometimes',
                 'required',
-                Rule::in(['CIN', 'Passport', 'Resident_Card'])
+                'string',
+                'max:50',
+                Rule::unique('clients')
+                    ->where(fn ($query) => $query->where(
+                        'identity_type',
+                        $request->input('identity_type', $client->identity_type)
+                    ))
+                    ->ignore($client->id),
             ],
-            'identity_number' => 'sometimes|required|string|max:100'
         ]);
 
         $client->update($data);
 
         return response()->json([
             'message' => 'Client updated successfully',
-            'client' => $client
+            'client' => $client->load('user'),
         ]);
     }
 
-    public function destroy(string $id)
+    public function destroy(string $id): JsonResponse
     {
-        $client = Client::findOrFail($id);
+        $client = Clients::findOrFail($id);
+
+        if ($client->reservations()->exists()) {
+            return response()->json([
+                'message' => 'This client has reservations and cannot be deleted.',
+            ], 409);
+        }
+
         $client->delete();
 
-        return response()->json([
-            'message' => 'Client deleted successfully'
-        ]);
+        return response()->json(['message' => 'Client deleted successfully']);
     }
 }

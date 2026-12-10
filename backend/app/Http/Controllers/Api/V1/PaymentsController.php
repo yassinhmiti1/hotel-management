@@ -3,72 +3,81 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\Payment;
+use App\Models\Payments;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
-class PaymentController extends Controller
+class PaymentsController extends Controller
 {
-    public function index()
+    public function index(): JsonResponse
     {
-        return response()->json(
-            Payment::with('reservation')->get()
-        );
+        return response()->json([
+            'success' => true,
+            'data' => Payments::with('reservation.client')->get(),
+        ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'reservation_id' => 'required|exists:reservations,id',
-            'amount' => 'required|numeric|min:0',
-            'payment_method' => 'required|string|max:100',
-            'payment_date' => 'required|date',
-            'status' => 'required|string|max:50',
-            'reference' => 'nullable|string|max:255'
+            'reservation_id' => ['required', 'integer', 'exists:reservations,id'],
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'payment_method' => ['required', 'string', 'max:100'],
+            'payment_date' => ['required', 'date'],
+            'status' => ['sometimes', 'string', 'max:50'],
+            'reference' => ['nullable', 'string', 'max:100', 'unique:payments,reference'],
         ]);
 
-        $payment = Payment::create($data);
+        $data['status'] = $data['status'] ?? 'completed';
+
+        $payment = Payments::create($data);
 
         return response()->json([
             'message' => 'Payment created successfully',
-            'payment' => $payment
+            'payment' => $payment->load('reservation.client'),
         ], 201);
     }
 
-    public function show(string $id)
+    public function show(string $id): JsonResponse
     {
         return response()->json(
-            Payment::with('reservation')->findOrFail($id)
+            Payments::with('reservation.client', 'reservation.room.roomType')->findOrFail($id)
         );
     }
 
-    public function update(Request $request, string $id)
+    public function update(Request $request, string $id): JsonResponse
     {
-        $payment = Payment::findOrFail($id);
+        $payment = Payments::findOrFail($id);
 
         $data = $request->validate([
-            'reservation_id' => 'sometimes|required|exists:reservations,id',
-            'amount' => 'sometimes|required|numeric|min:0',
-            'payment_method' => 'sometimes|required|string|max:100',
-            'payment_date' => 'sometimes|required|date',
-            'status' => 'sometimes|required|string|max:50',
-            'reference' => 'sometimes|nullable|string|max:255'
+            'reservation_id' => ['sometimes', 'integer', 'exists:reservations,id'],
+            'amount' => ['sometimes', 'numeric', 'min:0.01'],
+            'payment_method' => ['sometimes', 'string', 'max:100'],
+            'payment_date' => ['sometimes', 'date'],
+            'status' => ['sometimes', 'string', 'max:50'],
+            'reference' => [
+                'sometimes',
+                'nullable',
+                'string',
+                'max:100',
+                Rule::unique('payments', 'reference')->ignore($payment->id),
+            ],
         ]);
 
         $payment->update($data);
 
         return response()->json([
             'message' => 'Payment updated successfully',
-            'payment' => $payment
+            'payment' => $payment->load('reservation.client'),
         ]);
     }
 
-    public function destroy(string $id)
+    public function destroy(string $id): JsonResponse
     {
-        $payment = Payment::findOrFail($id);
+        $payment = Payments::findOrFail($id);
         $payment->delete();
 
-        return response()->json([
-            'message' => 'Payment deleted successfully'
-        ]);
+        return response()->json(['message' => 'Payment deleted successfully']);
     }
 }

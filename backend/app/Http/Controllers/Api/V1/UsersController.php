@@ -3,101 +3,83 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use App\Models\Users;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 
 class UsersController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    private const ROLES = ['admin', 'receptionist', 'client'];
+
+    public function index(): JsonResponse
     {
-        $users = Users::all();
         return response()->json([
-            'succes' => true,
-            'data' => $users
+            'success' => true,
+            'data' => User::all(),
         ]);
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
+    public function store(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'name'=> ['required','string', 'max:100'],
-            'email' => ['required','email', 'unique:user,email'],
-            'password' => ['required', 'min:8'],
-            'role' => ['required', 'string']
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8'],
+            'role' => ['required', Rule::in(self::ROLES)],
+            'is_active' => ['sometimes', 'boolean'],
         ]);
 
-        Users::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
-            'role' => $request->role
-        ]);
-        
+        $data['password'] = Hash::make($data['password']);
+
+        $user = User::create($data);
+
         return response()->json([
             'message' => 'User created successfully',
-            'user' => $user
+            'user' => $user,
         ], 201);
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
+    public function show(string $id): JsonResponse
     {
-        $user = Users::findOrFail($id);
-        return response()->json($user, 200);
+        return response()->json(User::with('client')->findOrFail($id));
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
+    public function update(Request $request, string $id): JsonResponse
     {
-        $validated = $request->validate([
-            'name'=> ['sometimes','string', 'max:100'],
-            'email' => ['sometimes','email', 'unique:user,email'],
-            'password' => ['sometimes', 'min:8'],
-            'role' => ['sometimes', 'string']
+        $user = User::findOrFail($id);
+
+        $data = $request->validate([
+            'name' => ['sometimes', 'string', 'max:100'],
+            'email' => [
+                'sometimes',
+                'email',
+                'max:255',
+                Rule::unique('users', 'email')->ignore($user->id),
+            ],
+            'password' => ['sometimes', 'string', 'min:8'],
+            'role' => ['sometimes', Rule::in(self::ROLES)],
+            'is_active' => ['sometimes', 'boolean'],
         ]);
 
-        $request->validate([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
-            'role' => $request->role
-        ]);
-
-        $data = $request->only(['name', 'email', 'role']);
-
-        if ($request->filled('password')) {
-            $data['password'] = Hash::make($request->password);
+        if (isset($data['password'])) {
+            $data['password'] = Hash::make($data['password']);
         }
 
         $user->update($data);
 
         return response()->json([
             'message' => 'User updated successfully',
-            'user' => $user
-        ], 200);
+            'user' => $user,
+        ]);
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
+    public function destroy(string $id): JsonResponse
     {
         $user = User::findOrFail($id);
-
         $user->delete();
 
-        return response()->json([
-            'message' => 'User deleted successfully'
-        ], 200);
+        return response()->json(['message' => 'User deleted successfully']);
     }
 }
