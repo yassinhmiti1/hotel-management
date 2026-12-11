@@ -24,8 +24,12 @@ class AuthController extends Controller
         $data = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
+            'remember' => ['nullable', 'in:on,off']
         ]);
+        $remember = $request->filled('remember');
+
         $user = User::where('email', $data['email'])->first();
+
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['The provided credentials are incorrect.'],
@@ -43,7 +47,7 @@ class AuthController extends Controller
         }
 
         if ($request->hasSession()) {
-            Auth::login($user);
+            Auth::login($user, $remember);
             $request->session()->regenerate();
         }
         $token = $user->createToken('auth')->plainTextToken;
