@@ -99,7 +99,6 @@ export default function App({ initialViewMode = 'home' }) {
   };
 
   useEffect(() => {
-    if (!localStorage.getItem('ouyy-api-token')) return;
     api.get('/api/user').then((response) => {
       const user = response.data;
       handleLoginSuccess({ name: user.name, email: user.email, space: user.role, role: user.role });

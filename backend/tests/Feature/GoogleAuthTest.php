@@ -95,6 +95,18 @@ class GoogleAuthTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    public function test_google_session_authenticates_the_api_user_endpoint(): void
+    {
+        $this->fakeGoogleUser('session.google@test.com', 'Session Google');
+
+        $this->get('/api/google/callback')->assertRedirect(config('app.frontend_url').'/');
+
+        $this->withHeader('Referer', 'http://localhost:5173/')
+            ->getJson('/api/user')
+            ->assertOk()
+            ->assertJsonPath('email', 'session.google@test.com');
+    }
+
     public function test_callback_refuses_disabled_account(): void
     {
         $disabled = User::create([

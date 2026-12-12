@@ -8,14 +8,17 @@ use App\Mail\verifyEmail;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Mail\Mailable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
+use Throwable;
 
 class AuthController extends Controller
 {
@@ -24,7 +27,7 @@ class AuthController extends Controller
         $data = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
-            'remember' => ['nullable', 'in:on,off']
+            'remember' => ['nullable', 'in:on,off'],
         ]);
         $remember = $request->filled('remember');
 
@@ -43,7 +46,7 @@ class AuthController extends Controller
         if (! $user->email_verified_at) {
             $otp = (string) random_int(100000, 999999);
             $user->update(['otp' => Hash::make($otp)]);
-            Mail::to($data['email'])->send(new verifyEmail($otp, $data['email']));
+            $this->sendMail($data['email'], new verifyEmail($otp, $data['email']));
         }
 
         if ($request->hasSession()) {
@@ -80,7 +83,7 @@ class AuthController extends Controller
             'is_active' => true,
         ]);
 
-        Mail::to($data['email'])->send(new verifyEmail($otp, $data['email']));
+        $this->sendMail($data['email'], new verifyEmail($otp, $data['email']));
 
         return response()->json([
             'message' => 'We have sent you an email, go check it.',
@@ -120,7 +123,7 @@ class AuthController extends Controller
             ],
         );
 
-        Mail::to($data['email'])->send(new SendResetMail($token, $data['email']));
+        $this->sendMail($data['email'], new SendResetMail($token, $data['email']));
 
         return response()->json([
             'message' => 'We have sent you an email, go check it.',
@@ -209,5 +212,16 @@ class AuthController extends Controller
     public function user(Request $request): JsonResponse
     {
         return response()->json($request->user());
+    }
+
+    private function sendMail(string $email, Mailable $mailable): void
+    {
+        try {
+            Mail::to($email)->send($mailable);
+        } catch (Throwable $e) {
+            report($e);
+
+            Log::warning('Email could not be sent to '.$email.': '.$e->getMessage());
+        }
     }
 }
