@@ -21,7 +21,6 @@ class CreateReceptionistAccount extends Command
         $name = $this->ask('what is his/her name?');
         $email = $this->ask('what is his/her email? (unique)');
         $password = $this->ask('what is his/her password? (at least 8 charachter)');
-        $otp = (string) random_int(100000, 999999);
 
         $validated = Validator::make(
             [
@@ -49,11 +48,11 @@ class CreateReceptionistAccount extends Command
             'email' => $email,
             'password' => Hash::make($password),
             'email_verified_at' => now(),
-            'otp' => Hash::make($otp),
             'role' => 'receptionist',
             'is_active' => true,
         ]);
 
-        $this->info('creating receptionist user....');
+        $this->info('Receptionist user created succesfuly');
+        return self::SUCCESS;
     }
 }

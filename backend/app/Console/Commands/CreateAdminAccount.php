@@ -21,7 +21,6 @@ class CreateAdminAccount extends Command
         $name = $this->ask('what is his/her name?');
         $email = $this->ask('what is his/her email? (unique)');
         $password = $this->ask('what is his/her password? (at least 8 charachter)');
-        $otp = (string) random_int(100000, 999999);
 
         $validated = Validator::make(
             [
@@ -49,12 +48,11 @@ class CreateAdminAccount extends Command
             'email' => $email,
             'password' => Hash::make($password),
             'email_verified_at' => now(),
-            'otp' => Hash::make($otp),
             'role' => 'admin',
             'is_active' => true,
         ]);
 
-        $this->info('creating admin user....');
+        $this->info('Admin user created succesfuly');
         return self::SUCCESS;
     }
 }
