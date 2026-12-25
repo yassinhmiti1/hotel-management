@@ -3,16 +3,32 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Mail\CheckoutCompleted;
+use App\Mail\ReservationConfirmed;
 use App\Models\Reservations;
 use App\Models\Rooms;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class ReservationsController extends Controller
 {
-    private const BLOCKING_STATUSES = ['pending', 'confirmed', 'checked_in'];
+    private const BLOCKING_STATUSES = [
+        'pending',
+        'confirmed',
+        'checked_in',
+    ];
+
+    private const STATUSES = [
+        'pending',
+        'confirmed',
+        'checked_in',
+        'checked_out',
+        'cancelled',
+    ];
 
     public function myIndex(Request $request): JsonResponse
     {
@@ -26,7 +42,10 @@ class ReservationsController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => Reservations::with(['client.user', 'room.roomType'])
+            'data' => Reservations::with([
+                'client.user',
+                'room.roomType',
+            ])
                 ->where('client_id', $client->id)
                 ->latest('check_in')
                 ->get(),
@@ -51,19 +70,37 @@ class ReservationsController extends Controller
         ]);
 
         $room = Rooms::with('roomType')->findOrFail($data['room_id']);
+
         $this->assertCapacity($room, $data['guests_count']);
-        $this->assertAvailable($room->id, $data['check_in'], $data['check_out']);
+
+        $this->assertAvailable(
+            $room->id,
+            $data['check_in'],
+            $data['check_out']
+        );
 
         $data['client_id'] = $client->id;
-        $data['nights'] = $this->nights($data['check_in'], $data['check_out']);
-        $data['total_amount'] = $this->total($room, $data['nights']);
+
+        $data['nights'] = $this->nights(
+            $data['check_in'],
+            $data['check_out']
+        );
+
+        $data['total_amount'] = $this->total(
+            $room,
+            $data['nights']
+        );
+
         $data['status'] = 'pending';
 
         $reservation = Reservations::create($data);
 
         return response()->json([
             'message' => 'Reservation request sent successfully.',
-            'reservation' => $reservation->load('client.user', 'room.roomType'),
+            'reservation' => $reservation->load(
+                'client.user',
+                'room.roomType'
+            ),
         ], 201);
     }
 
@@ -71,7 +108,10 @@ class ReservationsController extends Controller
     {
         return response()->json([
             'success' => true,
-            'data' => Reservations::with(['client', 'room.roomType'])->get(),
+            'data' => Reservations::with([
+                'client',
+                'room.roomType',
+            ])->get(),
         ]);
     }
 
@@ -85,31 +125,47 @@ class ReservationsController extends Controller
             'guests_count' => ['required', 'integer', 'min:1'],
             'nights' => ['sometimes', 'integer', 'min:1'],
             'total_amount' => ['sometimes', 'numeric', 'min:0'],
-            'status' => ['sometimes', 'string', 'max:50'],
+            'status' => ['sometimes', Rule::in(self::STATUSES)],
         ]);
 
         $room = Rooms::with('roomType')->findOrFail($data['room_id']);
 
         $this->assertCapacity($room, $data['guests_count']);
-        $this->assertAvailable($data['room_id'], $data['check_in'], $data['check_out']);
 
-        $data['nights'] = $data['nights'] ?? $this->nights($data['check_in'], $data['check_out']);
+        $this->assertAvailable(
+            $data['room_id'],
+            $data['check_in'],
+            $data['check_out']
+        );
+
+        $data['nights'] = $data['nights']
+            ?? $this->nights($data['check_in'], $data['check_out']);
+
         $data['total_amount'] = $data['total_amount']
             ?? $this->total($room, $data['nights']);
+
         $data['status'] = $data['status'] ?? 'pending';
 
         $reservation = Reservations::create($data);
 
         return response()->json([
             'message' => 'Reservation created successfully',
-            'reservation' => $reservation->load('client', 'room.roomType'),
+            'reservation' => $reservation->load(
+                'client',
+                'room.roomType'
+            ),
         ], 201);
     }
 
     public function show(string $id): JsonResponse
     {
         return response()->json(
-            Reservations::with(['client', 'room.roomType', 'payments', 'factures'])->findOrFail($id)
+            Reservations::with([
+                'client',
+                'room.roomType',
+                'payments',
+                'factures',
+            ])->findOrFail($id)
         );
     }
 
@@ -118,40 +174,105 @@ class ReservationsController extends Controller
         $reservation = Reservations::findOrFail($id);
 
         $data = $request->validate([
-            'client_id' => ['sometimes', 'integer', 'exists:clients,id'],
-            'room_id' => ['sometimes', 'integer', 'exists:rooms,id'],
+            'client_id' => [
+                'sometimes',
+                'integer',
+                'exists:clients,id',
+            ],
+
+            'room_id' => [
+                'sometimes',
+                'integer',
+                'exists:rooms,id',
+            ],
+
             'check_in' => ['sometimes', 'date'],
             'check_out' => ['sometimes', 'date'],
             'guests_count' => ['sometimes', 'integer', 'min:1'],
             'nights' => ['sometimes', 'integer', 'min:1'],
             'total_amount' => ['sometimes', 'numeric', 'min:0'],
-            'status' => ['sometimes', 'string', 'max:50'],
+            'status' => ['sometimes', Rule::in(self::STATUSES)],
         ]);
 
         $roomId = $data['room_id'] ?? $reservation->room_id;
-        $checkIn = $data['check_in'] ?? $reservation->check_in->toDateString();
-        $checkOut = $data['check_out'] ?? $reservation->check_out->toDateString();
-        $guests = $data['guests_count'] ?? $reservation->guests_count;
 
-        if (Carbon::parse($checkOut)->lessThanOrEqualTo(Carbon::parse($checkIn))) {
+        $checkIn = $data['check_in']
+            ?? $reservation->check_in->toDateString();
+
+        $checkOut = $data['check_out']
+            ?? $reservation->check_out->toDateString();
+
+        $guests = $data['guests_count']
+            ?? $reservation->guests_count;
+
+        if (
+            Carbon::parse($checkOut)
+                ->lessThanOrEqualTo(Carbon::parse($checkIn))
+        ) {
             throw ValidationException::withMessages([
-                'check_out' => ['The check out date must be after the check in date.'],
+                'check_out' => [
+                    'The check out date must be after the check in date.',
+                ],
             ]);
         }
 
         $room = Rooms::with('roomType')->findOrFail($roomId);
 
         $this->assertCapacity($room, $guests);
-        $this->assertAvailable($roomId, $checkIn, $checkOut, $reservation->id);
 
-        $data['nights'] = $data['nights'] ?? $this->nights($checkIn, $checkOut);
-        $data['total_amount'] = $data['total_amount'] ?? $this->total($room, $data['nights']);
+        $this->assertAvailable(
+            $roomId,
+            $checkIn,
+            $checkOut,
+            $reservation->id
+        );
 
+        $data['nights'] = $data['nights']
+            ?? $this->nights($checkIn, $checkOut);
+
+        $data['total_amount'] = $data['total_amount']
+            ?? $this->total($room, $data['nights']);
+
+        // Keep the old status before updating.
+        $oldStatus = $reservation->status;
+
+        // Update reservation.
         $reservation->update($data);
+
+        // Load client and room information.
+        $reservation->load('client.user', 'room.roomType');
+
+        // Get client's email.
+        $email = $reservation->client?->user?->email;
+
+        // Send email when reservation becomes confirmed.
+        if (
+            $oldStatus !== 'confirmed' &&
+            $reservation->status === 'confirmed' &&
+            $email
+        ) {
+            Mail::to($email)->send(
+                new ReservationConfirmed($reservation)
+            );
+        }
+
+        // Send email when reservation becomes checked out.
+        if (
+            $oldStatus !== 'checked_out' &&
+            $reservation->status === 'checked_out' &&
+            $email
+        ) {
+            Mail::to($email)->send(
+                new CheckoutCompleted($reservation)
+            );
+        }
 
         return response()->json([
             'message' => 'Reservation updated successfully',
-            'reservation' => $reservation->load('client', 'room.roomType'),
+            'reservation' => $reservation->load(
+                'client',
+                'room.roomType'
+            ),
         ]);
     }
 
@@ -159,7 +280,10 @@ class ReservationsController extends Controller
     {
         $reservation = Reservations::findOrFail($id);
 
-        if ($reservation->payments()->exists() || $reservation->factures()->exists()) {
+        if (
+            $reservation->payments()->exists() ||
+            $reservation->factures()->exists()
+        ) {
             return response()->json([
                 'message' => 'This reservation has payments or invoices and cannot be deleted.',
             ], 409);
@@ -167,7 +291,9 @@ class ReservationsController extends Controller
 
         $reservation->delete();
 
-        return response()->json(['message' => 'Reservation deleted successfully']);
+        return response()->json([
+            'message' => 'Reservation deleted successfully',
+        ]);
     }
 
     private function assertCapacity(Rooms $room, int $guests): void
@@ -176,35 +302,54 @@ class ReservationsController extends Controller
 
         if ($guests > $capacity) {
             throw ValidationException::withMessages([
-                'guests_count' => ["This room type allows at most {$capacity} guests."],
+                'guests_count' => [
+                    "This room type allows at most {$capacity} guests.",
+                ],
             ]);
         }
     }
 
-    private function assertAvailable(int $roomId, string $checkIn, string $checkOut, ?int $ignoreId = null): void
-    {
+    private function assertAvailable(
+        int $roomId,
+        string $checkIn,
+        string $checkOut,
+        ?int $ignoreId = null
+    ): void {
         $overlaps = Reservations::query()
             ->where('room_id', $roomId)
             ->whereIn('status', self::BLOCKING_STATUSES)
             ->where('check_in', '<', $checkOut)
             ->where('check_out', '>', $checkIn)
-            ->when($ignoreId !== null, fn ($query) => $query->where('id', '!=', $ignoreId))
+            ->when(
+                $ignoreId !== null,
+                fn ($query) => $query->where('id', '!=', $ignoreId)
+            )
             ->exists();
 
         if ($overlaps) {
             throw ValidationException::withMessages([
-                'room_id' => ['This room is already booked for the selected dates.'],
+                'room_id' => [
+                    'This room is already booked for the selected dates.',
+                ],
             ]);
         }
     }
 
     private function nights(string $checkIn, string $checkOut): int
     {
-        return max(1, (int) Carbon::parse($checkIn)->diffInDays(Carbon::parse($checkOut)));
+        return max(
+            1,
+            (int) Carbon::parse($checkIn)->diffInDays(
+                Carbon::parse($checkOut)
+            )
+        );
     }
 
     private function total(Rooms $room, int $nights): float
     {
-        return round($nights * (float) ($room->roomType?->base_price ?? 0), 2);
+        return round(
+            $nights * (float) ($room->roomType?->base_price ?? 0),
+            2
+        );
     }
 }
