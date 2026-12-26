@@ -90,6 +90,7 @@ export default function Reservations({
                 <th className="px-6 py-4">Booking Ref</th>
                 <th className="px-6 py-4">Guest</th>
                 <th className="px-6 py-4">Suite</th>
+                <th className="px-6 py-4">Services</th>
                 <th className="px-6 py-4">Dates</th>
                 <th className="px-6 py-4">Tariff</th>
                 <th className="px-6 py-4">Status</th>
@@ -120,6 +121,32 @@ export default function Reservations({
                     <p className="text-xs text-[#69757a]">
                       Suite #{reservation.roomNumber}
                     </p>
+                  </td>
+                  <td className="px-6 py-4">
+                    {reservation.services?.length ? (
+                      <div className="space-y-1.5">
+                        {reservation.services.map((service) => (
+                          <div key={service.id} className="flex flex-wrap items-center gap-1.5 text-xs">
+                            <span className="font-medium text-[#18364a]">{service.name}</span>
+                            <span className="text-[#69757a]">×{service.quantity}</span>
+                            <span className="text-[#547b96]">€{service.totalPrice.toFixed(0)}</span>
+                            <span
+                              className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                                service.status === 'confirmed'
+                                  ? 'border-[#18364a]/30 bg-[#e0e7ec] text-[#18364a]'
+                                  : service.status === 'cancelled'
+                                    ? 'border-stone-300 bg-stone-200/70 text-stone-600'
+                                    : 'border-[#547b96]/30 bg-[#547b96]/12 text-[#547b96]'
+                              }`}
+                            >
+                              {service.status}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-xs text-[#69757a]">None</span>
+                    )}
                   </td>
                   <td className="whitespace-nowrap px-6 py-4 text-xs text-[#46545a]">
                     <p>
@@ -161,6 +188,7 @@ export default function Reservations({
                       <option value="Pending">Pending</option>
                       <option value="Confirmed">Confirmed</option>
                       <option value="Checked In">Checked In</option>
+                      <option value="Checked Out">Checked Out</option>
                       <option value="Cancelled">Cancelled</option>
                     </select>
                   </td>
@@ -170,7 +198,7 @@ export default function Reservations({
               {filteredReservations.length === 0 && (
                 <tr>
                   <td
-                    colSpan="7"
+                    colSpan="8"
                     className="px-6 py-12 text-center text-sm text-[#69757a]"
                   >
                     No reservations match your current selection.

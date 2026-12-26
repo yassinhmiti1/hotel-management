@@ -18,6 +18,53 @@ class ClientsController extends Controller
         ]);
     }
 
+
+    public function showProfile(Request $request): JsonResponse
+    {
+        $client = Clients::where('user_id', $request->user()->id)->first();
+
+        if (! $client) {
+            return response()->json([
+                'message' => 'No client profile linked to this account yet.',
+            ], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $client->load('user'),
+        ]);
+    }
+
+    public function storeProfile(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $existing = Clients::where('user_id', $user->id)->first();
+
+        if ($existing) {
+            return response()->json([
+                'message' => 'Client profile already exists.',
+                'client' => $existing->load('user'),
+            ]);
+        }
+
+        $data = $request->validate([
+            'first_name' => ['required', 'string', 'max:100'],
+            'last_name' => ['required', 'string', 'max:100'],
+            'phone' => ['required', 'string', 'max:30'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'identity_type' => ['required', Rule::in(['CIN', 'Passport', 'Resident_Card'])],
+            'identity_number' => ['required', 'string', 'max:50', Rule::unique('clients')->where(fn ($query) => $query->where('identity_type', $request->input('identity_type')) ),],
+        ]);
+
+        $client = Clients::create($data + ['user_id' => $user->id]);
+
+        return response()->json([
+            'message' => 'Client profile created successfully.',
+            'client' => $client->load('user'),
+        ], 201);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -27,14 +74,7 @@ class ClientsController extends Controller
             'phone' => ['required', 'string', 'max:30'],
             'address' => ['nullable', 'string', 'max:255'],
             'identity_type' => ['required', Rule::in(['CIN', 'Passport', 'Resident_Card'])],
-            'identity_number' => [
-                'required',
-                'string',
-                'max:50',
-                Rule::unique('clients')->where(
-                    fn ($query) => $query->where('identity_type', $request->input('identity_type'))
-                ),
-            ],
+            'identity_number' => ['required','string','max:50',Rule::unique('clients')->where(fn ($query) => $query->where('identity_type', $request->input('identity_type'))),],
         ]);
 
         $client = Clients::create($data);
@@ -63,18 +103,7 @@ class ClientsController extends Controller
             'phone' => ['sometimes', 'required', 'string', 'max:30'],
             'address' => ['sometimes', 'nullable', 'string', 'max:255'],
             'identity_type' => ['sometimes', 'required', Rule::in(['CIN', 'Passport', 'Resident_Card'])],
-            'identity_number' => [
-                'sometimes',
-                'required',
-                'string',
-                'max:50',
-                Rule::unique('clients')
-                    ->where(fn ($query) => $query->where(
-                        'identity_type',
-                        $request->input('identity_type', $client->identity_type)
-                    ))
-                    ->ignore($client->id),
-            ],
+            'identity_number' => ['sometimes','required','string','max:50',Rule::unique('clients')->where(fn ($query) => $query->where('identity_type',$request->input('identity_type', $client->identity_type)))->ignore($client->id),],
         ]);
 
         $client->update($data);

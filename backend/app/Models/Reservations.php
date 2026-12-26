@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Reservations extends Model
@@ -11,6 +12,8 @@ class Reservations extends Model
     protected $fillable = [
         'client_id',
         'room_id',
+        'date_Debut',
+        'date_Arrive',
         'check_in',
         'check_out',
         'guests_count',
@@ -22,6 +25,8 @@ class Reservations extends Model
     protected function casts(): array
     {
         return [
+            'date_Debut' => 'date:Y-m-d',
+            'date_Arrive' => 'date:Y-m-d',
             'check_in' => 'date:Y-m-d',
             'check_out' => 'date:Y-m-d',
             'total_amount' => 'decimal:2',
@@ -46,5 +51,12 @@ class Reservations extends Model
     public function factures(): HasMany
     {
         return $this->hasMany(Facture::class, 'reservation_id');
+    }
+
+    public function services(): BelongsToMany
+    {
+        return $this->belongsToMany(Services::class, 'reservation_services', 'reservation_id', 'service_id')
+            ->withPivot('id', 'quantity', 'unit_price', 'total_price', 'status')
+            ->withTimestamps();
     }
 }

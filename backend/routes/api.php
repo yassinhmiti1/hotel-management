@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\PaymentsController;
 use App\Http\Controllers\Api\V1\ReservationsController;
 use App\Http\Controllers\Api\V1\RoomsController;
 use App\Http\Controllers\Api\V1\RoomTypesController;
+use App\Http\Controllers\Api\V1\ServicesController;
 use App\Http\Controllers\Api\V1\UsersController;
 use Illuminate\Support\Facades\Route;
 
@@ -30,14 +31,19 @@ Route::middleware('auth:sanctum')->group(function () {
 });
 
 Route::middleware(['auth:sanctum', 'role:client'])->prefix('me')->group(function () {
+    Route::get('/client', [ClientsController::class, 'showProfile']);
+    Route::post('/client', [ClientsController::class, 'storeProfile']);
     Route::get('/reservations', [ReservationsController::class, 'myIndex']);
     Route::post('/reservations', [ReservationsController::class, 'storeForCurrentClient']);
 });
 
 Route::prefix('v1')->group(function () {
 
+    Route::apiResource('services', ServicesController::class)->only(['index', 'show']);
+
     Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
         Route::apiResource('users', UsersController::class);
+        Route::apiResource('services', ServicesController::class)->only(['store', 'update', 'destroy']);
     });
 
     Route::middleware(['auth:sanctum', 'role:admin,receptionist'])->group(function () {

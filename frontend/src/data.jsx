@@ -213,13 +213,25 @@ export const INITIAL_RESERVATIONS = [
   }
 ];
 
+export const INITIAL_SERVICES = [
+  { id: 1, name: 'Breakfast', description: 'Continental breakfast served in the restaurant or in the room.', category: 'service', isActive: true, roomTypes: [{ id: 1, name: 'Single', type: 'optional', price: 80 }, { id: 2, name: 'Double', type: 'included', price: null }, { id: 3, name: 'Suite', type: 'included', price: null }] },
+  { id: 2, name: 'Spa access', description: 'Access to the spa, indoor pool and relaxation area.', category: 'service', isActive: true, roomTypes: [{ id: 2, name: 'Double', type: 'optional', price: 150 }, { id: 3, name: 'Suite', type: 'included', price: null }] },
+  { id: 3, name: 'Airport transfer', description: 'Private transfer between the airport and the hotel.', category: 'service', isActive: true, roomTypes: [{ id: 3, name: 'Suite', type: 'optional', price: 250 }] },
+  { id: 4, name: 'Late checkout', description: 'Keep the room until 16:00 instead of the standard checkout time.', category: 'service', isActive: true, roomTypes: [{ id: 1, name: 'Single', type: 'optional', price: 120 }, { id: 2, name: 'Double', type: 'optional', price: 120 }, { id: 3, name: 'Suite', type: 'included', price: null }] },
+  { id: 5, name: 'Laundry service', description: 'Same-day laundry and pressing service.', category: 'service', isActive: true, roomTypes: [{ id: 2, name: 'Double', type: 'optional', price: 60 }] },
+  { id: 6, name: 'Minibar', description: 'Selection of drinks and snacks available in the room.', category: 'service', isActive: true, roomTypes: [{ id: 3, name: 'Suite', type: 'optional', price: 50 }] },
+  { id: 7, name: 'Billiard table', description: 'Access to the billiard table in the hotel lounge.', category: 'game', isActive: true, roomTypes: [] },
+  { id: 8, name: 'Table tennis', description: 'Table tennis equipment available at the terrace.', category: 'game', isActive: true, roomTypes: [] },
+  { id: 9, name: 'Kids playroom', description: 'Supervised playroom with board games and toys for children.', category: 'game', isActive: true, roomTypes: [] }
+];
+
 export const INITIAL_CUSTOMERS = [
   {
     id: 'GST-01',
     name: 'Camille Laurent',
     email: 'camille@ouyy.com',
     phone: '+33 1 42 68 55 10',
-    tier: "Founder's Circle",
+    tier: 'Client',
     totalStays: 11,
     totalSpent: 14200,
     lastVisit: 'Nov 2026',
@@ -231,7 +243,7 @@ export const INITIAL_CUSTOMERS = [
     name: 'Henrik Lindqvist',
     email: 'henrik@nordicform.se',
     phone: '+46 8 501 240 12',
-    tier: "Founder's Circle",
+    tier: 'Client',
     totalStays: 8,
     totalSpent: 11450,
     lastVisit: 'Nov 2026',
@@ -243,7 +255,7 @@ export const INITIAL_CUSTOMERS = [
     name: 'Amara Okafor',
     email: 'amara@studio-okafor.com',
     phone: '+44 20 7946 0819',
-    tier: 'Atelier Member',
+    tier: 'Client',
     totalStays: 4,
     totalSpent: 4680,
     lastVisit: 'Oct 2026',
@@ -255,7 +267,7 @@ export const INITIAL_CUSTOMERS = [
     name: 'Julian Mercer',
     email: 'j.mercer@mercerpress.co.uk',
     phone: '+44 20 7946 0392',
-    tier: 'Atelier Member',
+    tier: 'Client',
     totalStays: 3,
     totalSpent: 3890,
     lastVisit: 'Sep 2026',
@@ -267,7 +279,7 @@ export const INITIAL_CUSTOMERS = [
     name: 'Elena Rostova',
     email: 'elena@rostova-art.ch',
     phone: '+41 44 580 21 90',
-    tier: 'Returning Guest',
+    tier: 'Client',
     totalStays: 2,
     totalSpent: 1940,
     lastVisit: 'Jul 2026',

@@ -14,7 +14,7 @@ class RoomTypesController extends Controller
     {
         return response()->json([
             'success' => true,
-            'data' => RoomTypes::withCount('rooms')->get(),
+            'data' => RoomTypes::with('services')->withCount('rooms')->get(),
         ]);
     }
 
@@ -38,7 +38,7 @@ class RoomTypesController extends Controller
     public function show(string $id): JsonResponse
     {
         return response()->json(
-            RoomTypes::with('rooms')->findOrFail($id)
+            RoomTypes::with(['rooms', 'services'])->findOrFail($id)
         );
     }
 

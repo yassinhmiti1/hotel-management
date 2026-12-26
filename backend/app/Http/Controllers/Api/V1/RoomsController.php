@@ -16,7 +16,7 @@ class RoomsController extends Controller
     {
         return response()->json([
             'success' => true,
-            'data' => Rooms::with('roomType')->get(),
+            'data' => Rooms::with('roomType.services')->get(),
         ]);
     }
 
@@ -34,14 +34,14 @@ class RoomsController extends Controller
 
         return response()->json([
             'message' => 'Room created successfully',
-            'room' => $room->load('roomType'),
+            'room' => $room->load('roomType.services'),
         ], 201);
     }
 
     public function show(string $id): JsonResponse
     {
         return response()->json(
-            Rooms::with('roomType', 'reservations.client')->findOrFail($id)
+            Rooms::with('roomType.services', 'reservations.client')->findOrFail($id)
         );
     }
 
@@ -67,7 +67,7 @@ class RoomsController extends Controller
 
         return response()->json([
             'message' => 'Room updated successfully',
-            'room' => $room->load('roomType'),
+            'room' => $room->load('roomType.services'),
         ]);
     }
 

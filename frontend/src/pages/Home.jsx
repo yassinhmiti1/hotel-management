@@ -1,14 +1,18 @@
-import { ArrowDown, ArrowRight, ArrowUpRight, Award, BedDouble, ConciergeBell, MapPin, Sparkles } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUpRight, Award, BedDouble, ConciergeBell, Gamepad2, MapPin, Sparkles } from 'lucide-react';
 
-export default function Home({ rooms, isAuthenticated, currentUser, onNavigateLogin, onNavigateAdmin }) {
+export default function Home({ rooms, services = [], isAuthenticated, currentUser, onNavigateLogin, onNavigateAdmin }) {
   const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
   const available = rooms.filter((room) => room.status === 'Available').length;
   const suites = rooms.slice(0, 3);
+  const featuredServices = [...services]
+    .filter((service) => service.isActive !== false)
+    .sort((a, b) => Number(a.category === 'game') - Number(b.category === 'game'))
+    .slice(0, 6);
   return <div className="home-page min-h-screen bg-[#f3f6f8] text-[#18364a]">
     <header className="home-header fixed inset-x-0 top-0 z-40 border-b border-white/20 text-white">
       <div className="mx-auto flex h-[82px] max-w-[1440px] items-center justify-between px-5 lg:px-12">
         <button onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} className="text-left"><span className="block font-serif-display text-2xl tracking-wide sm:text-[28px]">OUYY</span><span className="mt-1 block text-[8px] font-semibold tracking-[.28em]">AGADIR · MOROCCO</span></button>
-        <nav className="hidden items-center gap-8 text-[11px] font-semibold uppercase tracking-[.12em] lg:flex"><button onClick={() => scrollTo('stay')}>The stay</button><button onClick={() => scrollTo('rooms')}>Rooms & suites</button><button onClick={() => scrollTo('experiences')}>Experiences</button><button onClick={() => scrollTo('location')}>The neighborhood</button></nav>
+        <nav className="hidden items-center gap-8 text-[11px] font-semibold uppercase tracking-[.12em] lg:flex"><button onClick={() => scrollTo('stay')}>The stay</button><button onClick={() => scrollTo('rooms')}>Rooms & suites</button><button onClick={() => scrollTo('services')}>Services</button><button onClick={() => scrollTo('experiences')}>Experiences</button><button onClick={() => scrollTo('location')}>The neighborhood</button></nav>
         <div className="flex items-center gap-3"><button onClick={isAuthenticated ? onNavigateAdmin : onNavigateLogin} className="rounded-sm border border-white/55 px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[.12em] transition hover:bg-white hover:text-[#18364a]">{isAuthenticated ? `${currentUser?.space === 'client' ? 'Guest' : currentUser?.space === 'admin' ? 'Admin' : 'Reception'} portal` : 'Sign in'}</button><button className="grid size-10 place-items-center border border-white/25 lg:hidden" aria-label="Explore sections" onClick={() => scrollTo('rooms')}><ArrowDown size={17}/></button></div>
       </div>
     </header>
@@ -24,10 +28,35 @@ export default function Home({ rooms, isAuthenticated, currentUser, onNavigateLo
 
     <section id="rooms" className="bg-[#e0e7ec] py-20 lg:py-28"><div className="mx-auto max-w-[1440px] px-5 lg:px-12"><div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><p className="text-[10px] font-bold uppercase tracking-[.22em] text-[#547b96]">Stay your way</p><h2 className="mt-3 font-serif-display text-4xl sm:text-5xl">Rooms & residences</h2></div><p className="max-w-sm text-sm leading-6 text-[#687172]">Distinctive spaces, each with its own rhythm. Find the one that feels like yours.</p></div><div className="mt-10 grid gap-5 md:grid-cols-2 xl:grid-cols-3">{suites.map((room, index) => <article key={room.id} className={`home-room-card group relative overflow-hidden bg-white ${index === 1 ? 'xl:mt-12' : ''}`}><div className="relative h-[320px] overflow-hidden"><img className="h-full w-full object-cover transition duration-700 group-hover:scale-105" src={room.image} alt={room.name}/><span className="absolute left-4 top-4 bg-[#18364a]/80 px-3 py-2 text-[9px] font-bold uppercase tracking-[.13em] text-white backdrop-blur">{room.category}</span><span className="absolute bottom-4 right-4 bg-white px-3 py-2 text-[9px] font-bold uppercase tracking-[.13em] text-[#18364a]">{room.status}</span></div><div className="p-6"><div className="flex items-start justify-between gap-4"><div><p className="m-0 text-[9px] font-semibold uppercase tracking-[.16em] text-[#547b96]">Residence {room.number}</p><h3 className="mt-2 font-serif-display text-2xl">{room.name}</h3></div><span className="pt-1 text-right text-sm font-semibold">€{room.price}<small className="block text-[9px] font-normal text-[#7d8585]">per night</small></span></div><p className="mt-3 text-xs leading-6 text-[#687172]">{room.description}</p><div className="mt-5 flex flex-wrap gap-x-4 gap-y-2 border-t border-[#e0e5e8] pt-4 text-[9px] uppercase tracking-[.1em] text-[#737d7d]"><span>{room.bedType}</span><span>{room.size}</span><span>Up to {room.capacity} guests</span></div></div></article>)}</div></div></section>
 
+    {featuredServices.length > 0 && <section id="services" className="mx-auto max-w-[1440px] px-5 py-20 lg:px-12 lg:py-28">
+      <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[.22em] text-[#547b96]">At your service</p>
+          <h2 className="mt-3 font-serif-display text-4xl sm:text-5xl">Services &amp; games.</h2>
+        </div>
+        <p className="max-w-sm text-sm leading-6 text-[#687172]">A few extras available during your stay — from breakfast and transfers to games and relaxation.</p>
+      </div>
+      <div className="mt-10 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        {featuredServices.map((service) => {
+          const isGame = service.category === 'game';
+          const Icon = isGame ? Gamepad2 : Sparkles;
+          return <article key={service.id} className="border-t border-[#a2b5c4] py-6">
+            <div className="flex items-center justify-between">
+              <span className="text-[9px] font-bold uppercase tracking-[.16em] text-[#547b96]">{isGame ? 'Game & activity' : 'Service'}</span>
+              <Icon size={19} className="text-[#547b96]" />
+            </div>
+            <h3 className="mt-5 font-serif-display text-2xl">{service.name}</h3>
+            <p className="mt-3 text-sm leading-7 text-[#697475]">{service.description}</p>
+            {service.roomTypes?.length > 0 && <p className="mt-4 text-[10px] uppercase tracking-[.12em] text-[#7d8585]">Available in {service.roomTypes.map((roomType) => roomType.name).join(' · ')}</p>}
+          </article>;
+        })}
+      </div>
+    </section>}
+
     <section id="experiences" className="mx-auto max-w-[1440px] px-5 py-20 lg:px-12 lg:py-28"><div className="max-w-xl"><p className="text-[10px] font-bold uppercase tracking-[.22em] text-[#547b96]">Plan your stay</p><h2 className="mt-3 font-serif-display text-4xl sm:text-5xl">The details, at a glance.</h2></div><div className="mt-10 grid gap-5 md:grid-cols-3">{[{Icon:BedDouble,title:'Choose a room',body:'Compare room size, bed type, capacity and nightly rate before making your choice.'},{Icon:Sparkles,title:'Room amenities',body:'Review the amenities and practical details listed for each room.'},{Icon:ConciergeBell,title:'Guest support',body:'Contact the OUYY team with questions about your stay or reservation.'}].map(({Icon,title,body})=><article key={title} className="border-t border-[#a2b5c4] py-6"><Icon size={20} className="text-[#547b96]"/><h3 className="mt-5 font-serif-display text-2xl">{title}</h3><p className="mt-3 text-sm leading-7 text-[#697475]">{body}</p></article>)}</div></section>
 
     <section id="location" className="relative min-h-[390px] overflow-hidden bg-[#18364a] text-white"><img src="https://images.unsplash.com/photo-1539020140153-e479b8c22e70?auto=format&fit=crop&w=1800&q=85" alt="Agadir coastline" className="absolute inset-0 h-full w-full object-cover opacity-45"/><div className="absolute inset-0 bg-gradient-to-r from-[#18364a] via-[#18364a]/80 to-transparent"/><div className="relative mx-auto flex min-h-[390px] max-w-[1440px] items-center px-5 lg:px-12"><div className="max-w-lg"><p className="text-[10px] font-bold uppercase tracking-[.22em] text-[#9bc2e0]">Location</p><h2 className="mt-3 font-serif-display text-4xl sm:text-5xl">Discover Agadir.</h2><p className="mt-4 text-sm leading-7 text-white/75">Explore the city, the Atlantic coastline and local places during your stay. Contact our team for help planning your visit.</p><p className="mt-6 flex items-center gap-2 text-xs text-white/80"><MapPin size={15} className="text-[#9bc2e0]"/>Agadir, Morocco</p></div></div></section>
 
-    <footer className="bg-[#18364a] py-10 text-white"><div className="mx-auto flex max-w-[1440px] flex-col justify-between gap-8 px-5 sm:flex-row sm:items-end lg:px-12"><div><p className="m-0 font-serif-display text-2xl tracking-wide">OUYY</p><p className="mt-2 text-[9px] uppercase tracking-[.18em] text-white/55">A coastal hotel · Agadir</p></div><div className="flex flex-wrap gap-6 text-[10px] uppercase tracking-[.12em] text-white/70"><button onClick={() => scrollTo('rooms')}>Rooms</button><button onClick={() => scrollTo('experiences')}>Experiences</button><button onClick={() => scrollTo('location')}>Location</button><button onClick={onNavigateLogin}>Guest & staff access</button></div><span className="text-[9px] text-white/45">© 2026 OUYY</span></div></footer>
+    <footer className="bg-[#18364a] py-10 text-white"><div className="mx-auto flex max-w-[1440px] flex-col justify-between gap-8 px-5 sm:flex-row sm:items-end lg:px-12"><div><p className="m-0 font-serif-display text-2xl tracking-wide">OUYY</p><p className="mt-2 text-[9px] uppercase tracking-[.18em] text-white/55">A coastal hotel · Agadir</p></div><div className="flex flex-wrap gap-6 text-[10px] uppercase tracking-[.12em] text-white/70"><button onClick={() => scrollTo('rooms')}>Rooms</button><button onClick={() => scrollTo('services')}>Services</button><button onClick={() => scrollTo('experiences')}>Experiences</button><button onClick={() => scrollTo('location')}>Location</button><button onClick={onNavigateLogin}>Guest & staff access</button></div><span className="text-[9px] text-white/45">© 2026 OUYY</span></div></footer>
   </div>;
 }

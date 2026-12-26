@@ -7,11 +7,12 @@ import Rooms from './pages/Rooms';
 import Reservations from './pages/Reservations';
 import Customers from './pages/Customers';
 import ClientPortal from './pages/ClientPortal';
+import Services from './pages/Services';
 import ContactUs from './pages/ContactUS';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
-import { INITIAL_ROOMS, INITIAL_RESERVATIONS, INITIAL_CUSTOMERS } from './data';
-import { createMyReservation, createReservation, createRoom, fetchClients, fetchMyReservations, fetchReservations, fetchRooms, saveReservationStatus, saveRoomPrice, saveRoomStatus } from './services/hotelApi';
+import { INITIAL_ROOMS, INITIAL_RESERVATIONS, INITIAL_CUSTOMERS, INITIAL_SERVICES } from './data';
+import { createMyClient, createMyReservation, createReservation, createRoom, createService, deleteService, fetchClients, fetchMyReservations, fetchReservations, fetchRooms, fetchServices, saveReservationStatus, saveRoomPrice, saveRoomStatus, updateService } from './services/hotelApi';
 import api from './services/api';
 
 const dateAfter = (days) => {
@@ -43,6 +44,7 @@ export default function App({ initialViewMode = 'home' }) {
   const [rooms, setRooms] = useState(loadRooms);
   const [reservations, setReservations] = useState(INITIAL_RESERVATIONS);
   const [customers, setCustomers] = useState(INITIAL_CUSTOMERS);
+  const [services, setServices] = useState(INITIAL_SERVICES);
   const [apiError, setApiError] = useState('');
 
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
@@ -56,8 +58,32 @@ export default function App({ initialViewMode = 'home' }) {
     checkOut: dateAfter(4),
     guests: 2,
     status: 'Confirmed',
-    notes: ''
+    notes: '',
+    selectedServices: {}
   });
+
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [profileSubmitting, setProfileSubmitting] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [profileForm, setProfileForm] = useState({
+    first_name: '',
+    last_name: '',
+    phone: '',
+    address: '',
+    identity_type: 'CIN',
+    identity_number: ''
+  });
+
+  const openProfileModal = () => {
+    const nameParts = (currentUser?.name || '').trim().split(/\s+/);
+    setProfileForm((prev) => ({
+      ...prev,
+      first_name: prev.first_name || nameParts[0] || '',
+      last_name: prev.last_name || nameParts.slice(1).join(' ') || ''
+    }));
+    setProfileError('');
+    setProfileModalOpen(true);
+  };
 
   const openBookingWithRoom = (roomNumber = '101') => {
     setBookingError('');
@@ -68,7 +94,8 @@ export default function App({ initialViewMode = 'home' }) {
       guestName: viewMode === 'client' ? currentUser?.name || '' : prev.guestName,
       email: viewMode === 'client' ? currentUser?.email || '' : prev.email,
       roomNumber: nextRoomNumber,
-      guests: Math.min(prev.guests, nextRoom?.capacity || 1)
+      guests: Math.min(prev.guests, nextRoom?.capacity || 1),
+      selectedServices: {}
     }));
     setBookingModalOpen(true);
   };
@@ -80,30 +107,60 @@ export default function App({ initialViewMode = 'home' }) {
     setActiveTab('dashboard');
     setApiError('');
     if (userObj.space !== 'client') {
-      Promise.all([fetchRooms(), fetchReservations(), fetchClients()]).then(([nextRooms, nextReservations, nextClients]) => {
+      Promise.all([fetchRooms(), fetchReservations(), fetchClients(), fetchServices()]).then(([nextRooms, nextReservations, nextClients, nextServices]) => {
         const clientsById = new Map(nextClients.map((client) => [String(client.id), client]));
-        setRooms(nextRooms); setReservations(nextReservations.map((reservation) => ({ ...reservation, email: reservation.email || clientsById.get(String(reservation.clientId))?.email || '' }))); setCustomers(nextClients);
+        setRooms(nextRooms); setReservations(nextReservations.map((reservation) => ({ ...reservation, email: reservation.email || clientsById.get(String(reservation.clientId))?.email || '' }))); setCustomers(nextClients); setServices(nextServices);
       }).catch((error) => {
         setApiError(error.message || 'Could not load hotel data from Laravel.');
-        setRooms([]); setReservations([]); setCustomers([]);
+        setRooms([]); setReservations([]); setCustomers([]); setServices([]);
       });
     } else {
       setCustomers([]);
+      fetchServices().then(setServices).catch(() => {});
       fetchRooms()
         .then(setRooms)
         .catch((error) => { setApiError(error.message || 'Could not load rooms from Laravel.'); setRooms([]); });
-      fetchMyReservations()
-        .then(setReservations)
-        .catch((error) => { setApiError(error.message || 'Could not load your reservations.'); setReservations([]); });
+      if (userObj.hasClientProfile) {
+        fetchMyReservations()
+          .then(setReservations)
+          .catch((error) => { setApiError(error.message || 'Could not load your reservations.'); setReservations([]); });
+      } else {
+        // The client profile does not exist yet; it will be created from the booking dialog.
+        setReservations([]);
+      }
     }
   };
 
   useEffect(() => {
     api.get('/api/user').then((response) => {
       const user = response.data;
-      handleLoginSuccess({ name: user.name, email: user.email, space: user.role, role: user.role });
+      handleLoginSuccess({ name: user.name, email: user.email, space: user.role, role: user.role, hasClientProfile: !!user.client });
     }).catch(() => api.setToken(null));
+    fetchServices().then(setServices).catch(() => {});
   }, []);
+
+  const saveService = async (id, payload) => {
+    try {
+      if (id) await updateService(id, payload);
+      else await createService(payload);
+      setServices(await fetchServices());
+      return null;
+    } catch (error) {
+      const serverErrors = error.response?.data?.errors || {};
+      const firstError = Object.values(serverErrors)[0]?.[0];
+      return firstError || error.message || 'Could not save the service.';
+    }
+  };
+
+  const removeService = async (id) => {
+    try {
+      await deleteService(id);
+      setServices(await fetchServices());
+      return null;
+    } catch (error) {
+      return error.message || 'Could not delete the service.';
+    }
+  };
 
   const handleLogout = () => {
     api.post('/api/logout').catch(() => {});
@@ -174,7 +231,16 @@ export default function App({ initialViewMode = 'home' }) {
 
   const handleCreateBooking = async (event) => {
     event.preventDefault();
+    await submitBooking();
+  };
+
+  const submitBooking = async () => {
     setBookingError('');
+    if (viewMode === 'client' && !currentUser?.hasClientProfile) {
+      // First reservation: ask the guest to create his profile first.
+      openProfileModal();
+      return;
+    }
     if (viewMode !== 'client' && (!bookingForm.guestName.trim() || !bookingForm.email.trim())) {
       setBookingError('Enter the guest name and email before confirming the reservation.');
       return;
@@ -190,6 +256,11 @@ export default function App({ initialViewMode = 'home' }) {
         ? await createMyReservation(bookingForm, rooms)
         : await createReservation(bookingForm, rooms, customers);
     } catch (error) {
+      if (viewMode === 'client' && error.response?.status === 422 && String(error.message).includes('not linked')) {
+        setBookingSubmitting(false);
+        openProfileModal();
+        return;
+      }
       setBookingError(error.message || 'Could not create reservation.');
       setBookingSubmitting(false);
       return;
@@ -210,11 +281,60 @@ export default function App({ initialViewMode = 'home' }) {
       checkOut: dateAfter(4),
       guests: 2,
       status: 'Confirmed',
-      notes: ''
+      notes: '',
+      selectedServices: {}
     });
 
     if (viewMode === 'staff') {
       setActiveTab('reservations');
+    }
+  };
+
+  const bookingRoom = rooms.find((room) => String(room.number) === String(bookingForm.roomNumber));
+  const bookingRoomServices = bookingRoom?.services || [];
+  const includedBookingServices = bookingRoomServices.filter((service) => service.type === 'included' && service.isActive !== false);
+  const selectableBookingServices = [
+    ...bookingRoomServices.filter((service) => service.type !== 'included' && service.isActive !== false),
+    ...services
+      .filter((service) => service.isActive !== false && (!service.roomTypes || service.roomTypes.length === 0))
+      .map((service) => ({ id: service.id, name: service.name, description: service.description, category: service.category, type: 'optional', price: 0, hotelWide: true }))
+  ];
+
+  const toggleBookingService = (serviceId, checked) => {
+    setBookingForm((prev) => {
+      const nextSelected = { ...(prev.selectedServices || {}) };
+      if (checked) nextSelected[serviceId] = 1;
+      else delete nextSelected[serviceId];
+      return { ...prev, selectedServices: nextSelected };
+    });
+  };
+
+  const updateBookingServiceQuantity = (serviceId, quantity) => {
+    setBookingForm((prev) => ({
+      ...prev,
+      selectedServices: {
+        ...(prev.selectedServices || {}),
+        [serviceId]: Math.max(1, Math.min(99, Number(quantity) || 1))
+      }
+    }));
+  };
+
+  const handleProfileSubmit = async (event) => {
+    event.preventDefault();
+    setProfileError('');
+    setProfileSubmitting(true);
+    try {
+      await createMyClient(profileForm);
+      setCurrentUser((prev) => ({ ...prev, hasClientProfile: true }));
+      setProfileModalOpen(false);
+      setProfileSubmitting(false);
+      // Continue with the reservation the guest was making.
+      await submitBooking();
+    } catch (error) {
+      const serverErrors = error.response?.data?.errors || {};
+      const firstError = Object.values(serverErrors)[0]?.[0];
+      setProfileError(firstError || error.message || 'Could not create the client profile.');
+      setProfileSubmitting(false);
     }
   };
 
@@ -223,6 +343,7 @@ export default function App({ initialViewMode = 'home' }) {
       {viewMode === 'home' && (
         <Home
           rooms={rooms}
+          services={services}
           isAuthenticated={isAuthenticated}
           currentUser={currentUser}
           onNavigateLogin={() => setViewMode('login')}
@@ -291,6 +412,15 @@ export default function App({ initialViewMode = 'home' }) {
                 />
               )}
 
+              {activeTab === 'services' && (
+                <Services
+                  services={services}
+                  canManage={currentUser?.space === 'admin'}
+                  onSaveService={saveService}
+                  onDeleteService={removeService}
+                />
+              )}
+
               {activeTab === 'reservations' && (
                 <Reservations
                   reservations={reservations}
@@ -309,7 +439,7 @@ export default function App({ initialViewMode = 'home' }) {
 
       {bookingModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#18364a]/45 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-xl border border-[#d6dbdf] bg-[#ffffff] p-6 shadow-2xl sm:p-8">
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-[#d6dbdf] bg-[#ffffff] p-6 shadow-2xl sm:p-8">
             <div className="flex items-start justify-between border-b border-[#d6dbdf] pb-4">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#547b96]">
@@ -380,7 +510,8 @@ export default function App({ initialViewMode = 'home' }) {
                       setBookingForm({
                         ...bookingForm,
                         roomNumber: event.target.value,
-                        guests: Math.min(bookingForm.guests, nextRoom?.capacity || 1)
+                        guests: Math.min(bookingForm.guests, nextRoom?.capacity || 1),
+                        selectedServices: {}
                       });
                     }}
                     className="w-full rounded-md border border-[#cad1d7] bg-[#f3f6f8] px-3.5 py-2 text-sm text-[#18364a] focus:border-[#18364a] focus:outline-none"
@@ -465,6 +596,73 @@ export default function App({ initialViewMode = 'home' }) {
                 </div>
               </div>
 
+              {(includedBookingServices.length > 0 || selectableBookingServices.length > 0) && (
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-[#18364a]">
+                    Services &amp; games
+                  </label>
+
+                  <div className="max-h-60 space-y-2 overflow-y-auto rounded-md border border-[#cad1d7] bg-[#f3f6f8] p-2">
+                    {includedBookingServices.map((service) => (
+                      <div key={service.id} className="flex items-start gap-2.5 rounded-md border border-[#18364a]/25 bg-[#e0e7ec]/70 px-2.5 py-2">
+                        <input
+                          type="checkbox"
+                          checked
+                          disabled
+                          readOnly
+                          aria-label={`${service.name} included`}
+                          className="mt-0.5 h-4 w-4 rounded border-[#cad1d7] accent-[#18364a]"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-medium text-[#18364a]">
+                            {service.name}
+                            <span className="ml-1.5 rounded-full bg-[#18364a] px-2 py-0.5 text-[10px] font-semibold text-[#f3f6f8]">Included</span>
+                          </p>
+                          {service.description && <p className="mt-0.5 text-[11px] leading-snug text-[#69757a]">{service.description}</p>}
+                        </div>
+                        <span className="shrink-0 text-[10px] uppercase tracking-[.08em] text-[#69757a]">Always included</span>
+                      </div>
+                    ))}
+
+                    {selectableBookingServices.map((service) => {
+                      const selectedQuantity = bookingForm.selectedServices?.[service.id];
+                      const isSelected = selectedQuantity != null;
+                      const priceLabel = service.price > 0 ? `€${service.price}` : service.hotelWide ? 'Free' : 'Optional';
+                      return (
+                        <div key={service.id} className={`flex items-start gap-2.5 rounded-md border px-2.5 py-2 transition-colors ${isSelected ? 'border-[#18364a] bg-[#e0e7ec]/70' : 'border-transparent bg-white'}`}>
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={(event) => toggleBookingService(service.id, event.target.checked)}
+                            className="mt-0.5 h-4 w-4 rounded border-[#cad1d7] accent-[#18364a]"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-medium text-[#18364a]">
+                              {service.name}
+                              <span className="font-normal text-[#69757a]"> · {priceLabel}</span>
+                              {service.category === 'game' && <span className="ml-1.5 rounded-full bg-[#547b96]/12 px-2 py-0.5 text-[10px] text-[#547b96]">Game</span>}
+                            </p>
+                            {service.description && <p className="mt-0.5 text-[11px] leading-snug text-[#69757a]">{service.description}</p>}
+                          </div>
+                          {isSelected && (
+                            <input
+                              type="number"
+                              min="1"
+                              max="99"
+                              value={selectedQuantity}
+                              onChange={(event) => updateBookingServiceQuantity(service.id, event.target.value)}
+                              aria-label={`Quantity for ${service.name}`}
+                              className="h-7 w-16 rounded border border-[#cad1d7] bg-white px-2 text-xs text-[#18364a] focus:border-[#18364a] focus:outline-none"
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-[#69757a]">Included services are always selected and cannot be removed. Optional services can be added to the reservation.</p>
+                </div>
+              )}
+
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-[#18364a]">
                   Concierge Preferences (Optional)
@@ -500,6 +698,141 @@ export default function App({ initialViewMode = 'home' }) {
                 </button>
               </div>
               {bookingError && <p role="alert" className="mt-3 rounded border border-[#d7a7a7] bg-[#fff5f5] px-3 py-2 text-xs text-[#7d3030]">{bookingError}</p>}
+            </form>
+          </div>
+        </div>
+      )}
+
+      {profileModalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#18364a]/55 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-lg rounded-xl border border-[#d6dbdf] bg-[#ffffff] p-6 shadow-2xl sm:p-8">
+            <div className="flex items-start justify-between border-b border-[#d6dbdf] pb-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#547b96]">
+                  CLIENT PROFILE
+                </p>
+                <h3 className="font-serif-display mt-1 text-3xl font-medium text-[#18364a]">
+                  Add me as a client
+                </h3>
+                <p className="mt-1 text-sm text-[#69757a]">
+                  Before your first reservation, tell reception who you are.
+                </p>
+              </div>
+              <button
+                onClick={() => setProfileModalOpen(false)}
+                className="rounded-full p-1.5 text-[#69757a] hover:bg-[#e0e7ec] hover:text-[#18364a]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleProfileSubmit} className="mt-5 space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-[#18364a]">
+                    First name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={100}
+                    value={profileForm.first_name}
+                    onChange={(event) => setProfileForm({ ...profileForm, first_name: event.target.value })}
+                    className="w-full rounded-md border border-[#cad1d7] bg-[#f3f6f8] px-3.5 py-2 text-sm text-[#18364a] focus:border-[#18364a] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-[#18364a]">
+                    Last name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={100}
+                    value={profileForm.last_name}
+                    onChange={(event) => setProfileForm({ ...profileForm, last_name: event.target.value })}
+                    className="w-full rounded-md border border-[#cad1d7] bg-[#f3f6f8] px-3.5 py-2 text-sm text-[#18364a] focus:border-[#18364a] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[#18364a]">
+                  Phone
+                </label>
+                <input
+                  type="tel"
+                  required
+                  maxLength={30}
+                  placeholder="e.g., 06 12 34 56 78"
+                  value={profileForm.phone}
+                  onChange={(event) => setProfileForm({ ...profileForm, phone: event.target.value })}
+                  className="w-full rounded-md border border-[#cad1d7] bg-[#f3f6f8] px-3.5 py-2 text-sm text-[#18364a] focus:border-[#18364a] focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-[#18364a]">
+                    Identity type
+                  </label>
+                  <select
+                    value={profileForm.identity_type}
+                    onChange={(event) => setProfileForm({ ...profileForm, identity_type: event.target.value })}
+                    className="w-full rounded-md border border-[#cad1d7] bg-[#f3f6f8] px-3.5 py-2 text-sm text-[#18364a] focus:border-[#18364a] focus:outline-none"
+                  >
+                    <option value="CIN">CIN</option>
+                    <option value="Passport">Passport</option>
+                    <option value="Resident_Card">Resident Card</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-[#18364a]">
+                    Identity number
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={50}
+                    placeholder="e.g., BK123456"
+                    value={profileForm.identity_number}
+                    onChange={(event) => setProfileForm({ ...profileForm, identity_number: event.target.value })}
+                    className="w-full rounded-md border border-[#cad1d7] bg-[#f3f6f8] px-3.5 py-2 text-sm text-[#18364a] focus:border-[#18364a] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-medium text-[#18364a]">
+                  Address (optional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={255}
+                  placeholder="City, street..."
+                  value={profileForm.address}
+                  onChange={(event) => setProfileForm({ ...profileForm, address: event.target.value })}
+                  className="w-full rounded-md border border-[#cad1d7] bg-[#f3f6f8] px-3.5 py-2 text-sm text-[#18364a] focus:border-[#18364a] focus:outline-none"
+                />
+              </div>
+
+              <div className="mt-6 flex items-center justify-end gap-3 border-t border-[#d6dbdf] pt-4">
+                <button
+                  type="button"
+                  onClick={() => setProfileModalOpen(false)}
+                  className="rounded-[6px] border border-[#cad1d7] bg-[#f3f6f8] px-4 py-2.5 text-xs font-medium text-[#46545a] hover:text-[#18364a]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={profileSubmitting}
+                  className="rounded-[6px] bg-[#18364a] px-6 py-2.5 text-xs font-medium text-[#f3f6f8] hover:bg-[#547b96]"
+                >
+                  {profileSubmitting ? 'Saving profile...' : 'Save and continue'}
+                </button>
+              </div>
+              {profileError && <p role="alert" className="mt-3 rounded border border-[#d7a7a7] bg-[#fff5f5] px-3 py-2 text-xs text-[#7d3030]">{profileError}</p>}
             </form>
           </div>
         </div>

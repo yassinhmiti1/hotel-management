@@ -26,7 +26,7 @@ export default function Login({ onLoginSuccess, onBackHome }) {
         return;
       }
       const account = data.user;
-      onLoginSuccess?.({ name: account.name, email: account.email, space: account.role, role: account.role });
+      onLoginSuccess?.({ name: account.name, email: account.email, space: account.role, role: account.role, hasClientProfile: !!account.client });
     } catch (error) {
       const status = error.response?.status;
       const responseErrors = error.response?.data?.errors || {};
@@ -79,7 +79,7 @@ export default function Login({ onLoginSuccess, onBackHome }) {
         <button className="reference-login-submit" type="submit" disabled={submitting}>{submitting ? 'Signing in…' : 'Sign in'} <ArrowRight size={16}/></button>
         <button className="reference-login-demo" type="button" onClick={signInWithGoogle}>Continue with Google</button>
         <p className="login-register-link">New to OUYY? <Link to="/auth/register">Create an account</Link></p>
-        <p className="login-role-note">Your access space is set by your account: guest, reception or administration.</p>
+        <p className="login-role-note">Your access space is set by your account: client, reception or administration.</p>
       </form>
       <footer className="reference-login-footer">© 2026 OUYY <span>·</span> Agadir, Morocco</footer>
     </section>

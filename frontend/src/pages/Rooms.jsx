@@ -138,6 +138,28 @@ export default function Rooms({
                   {room.description}
                 </p>
 
+                {room.services?.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {room.services.slice(0, 3).map((service) => (
+                      <span
+                        key={service.id}
+                        className={`rounded-full border px-2.5 py-0.5 text-[11px] ${
+                          service.type === 'included'
+                            ? 'border-[#18364a]/30 bg-[#e0e7ec] text-[#18364a]'
+                            : 'border-[#cad1d7] bg-[#f3f6f8] text-[#46545a]'
+                        }`}
+                      >
+                        {service.name}
+                      </span>
+                    ))}
+                    {room.services.length > 3 && (
+                      <span className="rounded-full border border-[#cad1d7] px-2.5 py-0.5 text-[11px] text-[#69757a]">
+                        +{room.services.length - 3} more
+                      </span>
+                    )}
+                  </div>
+                )}
+
                 {room.guest && (
                   <div className="mt-4 rounded-md border border-[#d6dbdf] bg-[#e0e7ec]/70 px-3.5 py-2 text-xs text-[#18364a]">
                     <span className="text-[#69757a]">In residence: </span>
@@ -241,6 +263,35 @@ export default function Rooms({
                   </span>
                 </div>
               </div>
+
+              {selectedRoom.services?.length > 0 && (
+                <div className="mt-5">
+                  <span className="mb-2.5 block text-xs font-semibold uppercase tracking-[0.14em] text-[#69757a]">
+                    Room Services
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedRoom.services.map((service) => (
+                      <span
+                        key={service.id}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${
+                          service.type === 'included'
+                            ? 'border-[#18364a] bg-[#e0e7ec] text-[#18364a]'
+                            : 'border-[#cad1d7] bg-[#ffffff] text-[#46545a]'
+                        }`}
+                      >
+                        {service.name}
+                        <span className="text-[#69757a]">
+                          {service.type === 'included'
+                            ? '· Included'
+                            : service.price != null
+                              ? `· €${service.price}`
+                              : '· Optional'}
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="mt-5">
                 <span className="mb-2.5 block text-xs font-semibold uppercase tracking-[0.14em] text-[#69757a]">
