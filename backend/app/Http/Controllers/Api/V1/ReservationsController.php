@@ -3,18 +3,33 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Mail\CheckoutCompleted;
+use App\Mail\ReservationConfirmed;
 use App\Models\Reservations;
 use App\Models\Rooms;
 use App\Models\Services;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class ReservationsController extends Controller
 {
-    private const BLOCKING_STATUSES = ['pending', 'confirmed', 'checked_in'];
+    private const BLOCKING_STATUSES = [
+        'pending',
+        'confirmed',
+        'checked_in',
+    ];
+
+    private const STATUSES = [
+        'pending',
+        'confirmed',
+        'checked_in',
+        'checked_out',
+        'cancelled',
+    ];
 
     private const STATUSES = ['pending', 'confirmed', 'checked_in', 'checked_out', 'cancelled'];
 
@@ -272,6 +287,34 @@ class ReservationsController extends Controller
             'status' => $finalStatus,
         ]);
 
+        // Load client and room information.
+        $reservation->load('client.user', 'room.roomType');
+
+        // Get client's email.
+        $email = $reservation->client?->user?->email;
+
+        // Send email when reservation becomes confirmed.
+        if (
+            $oldStatus !== 'confirmed' &&
+            $reservation->status === 'confirmed' &&
+            $email
+        ) {
+            Mail::to($email)->send(
+                new ReservationConfirmed($reservation)
+            );
+        }
+
+        // Send email when reservation becomes checked out.
+        if (
+            $oldStatus !== 'checked_out' &&
+            $reservation->status === 'checked_out' &&
+            $email
+        ) {
+            Mail::to($email)->send(
+                new CheckoutCompleted($reservation)
+            );
+        }
+
         return response()->json([
             'message' => 'Reservation updated successfully',
             'reservation' => $reservation->load('client', 'room.roomType', 'services'),
@@ -282,7 +325,10 @@ class ReservationsController extends Controller
     {
         $reservation = Reservations::findOrFail($id);
 
-        if ($reservation->payments()->exists() || $reservation->factures()->exists()) {
+        if (
+            $reservation->payments()->exists() ||
+            $reservation->factures()->exists()
+        ) {
             return response()->json([
                 'message' => 'This reservation has payments or invoices and cannot be deleted.',
             ], 409);
@@ -290,7 +336,9 @@ class ReservationsController extends Controller
 
         $reservation->delete();
 
-        return response()->json(['message' => 'Reservation deleted successfully']);
+        return response()->json([
+            'message' => 'Reservation deleted successfully',
+        ]);
     }
 
     private function assertCapacity(Rooms $room, int $guests): void
@@ -299,7 +347,9 @@ class ReservationsController extends Controller
 
         if ($guests > $capacity) {
             throw ValidationException::withMessages([
-                'guests_count' => ["This room type allows at most {$capacity} guests."],
+                'guests_count' => [
+                    "This room type allows at most {$capacity} guests.",
+                ],
             ]);
         }
     }
@@ -316,7 +366,9 @@ class ReservationsController extends Controller
 
         if ($overlaps) {
             throw ValidationException::withMessages([
-                'room_id' => ['This room is already booked for the selected dates.'],
+                'room_id' => [
+                    'This room is already booked for the selected dates.',
+                ],
             ]);
         }
     }
@@ -390,6 +442,9 @@ class ReservationsController extends Controller
 
     private function total(Rooms $room, int $nights): float
     {
-        return round($nights * (float) ($room->roomType?->base_price ?? 0), 2);
+        return round(
+            $nights * (float) ($room->roomType?->base_price ?? 0),
+            2
+        );
     }
 }
