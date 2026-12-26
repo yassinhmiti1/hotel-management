@@ -57,13 +57,12 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Login successful',
-            'user' => $user,
+            'user' => $user->load('client'),
             'token' => $token,
             'needs_verification' => ! $user->email_verified_at,
         ]);
     }
 
-    private const ROLES = ['admin', 'receptionist', 'client'];
 
     public function register(Request $request): JsonResponse
     {
@@ -211,7 +210,7 @@ class AuthController extends Controller
 
     public function user(Request $request): JsonResponse
     {
-        return response()->json($request->user());
+        return response()->json($request->user()->load('client'));
     }
 
     private function sendMail(string $email, Mailable $mailable): void

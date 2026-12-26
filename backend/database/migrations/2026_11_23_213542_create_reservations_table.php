@@ -15,8 +15,10 @@ return new class extends Migration
             $table->id();
             $table->foreignId('client_id')->constrained()->restrictOnDelete();
             $table->foreignId('room_id')->constrained()->restrictOnDelete();
-            $table->date('check_in');
-            $table->date('check_out');
+            $table->date('date_Debut')->nullable()->default(null);
+            $table->date('date_Arrive')->nullable()->default(null);
+            $table->date('check_in')->nullable()->default(null);
+            $table->date('check_out')->nullable()->default(null);
             $table->unsignedSmallInteger('guests_count');
             $table->unsignedSmallInteger('nights');
             $table->decimal('total_amount', 10, 2)->default(0);
@@ -24,7 +26,7 @@ return new class extends Migration
                 ->default('pending');
             $table->timestamps();
 
-            $table->index(['room_id', 'check_in', 'check_out']);
+            $table->index(['room_id', 'date_Debut', 'date_Arrive', 'check_in', 'check_out'], 'reservations_room_dates_index');
             $table->index(['status', 'check_in']);
         });
     }

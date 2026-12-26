@@ -8,7 +8,51 @@ const statusToApi = (status = '') => ({ 'Available': 'available', 'Occupied': 'o
 export function mapRoom(room) {
   const type = room.room_type || room.roomType || {};
   const sample = INITIAL_ROOMS.find((item) => String(item.number) === String(room.room_number)) || INITIAL_ROOMS[0];
-  return { ...sample, id: room.id, number: String(room.room_number), name: type.name || `Room ${room.room_number}`, category: type.name || 'Room', floor: Number(room.floor), price: Number(type.base_price || 0), capacity: Number(type.capacity || 1), description: room.description || type.description || '', status: statusFromApi(room.status), roomTypeId: type.id || room.room_type_id, guest: room.reservations?.[0]?.client?.full_name || null };
+  const services = (type.services || []).map((service) => ({
+    id: service.id,
+    name: service.name,
+    description: service.description || '',
+    isActive: service.is_active !== false && service.is_active !== 0,
+    type: service.pivot?.type || 'optional',
+    price: service.pivot?.price != null ? Number(service.pivot.price) : null,
+  }));
+  return { ...sample, id: room.id, number: String(room.room_number), name: type.name || `Room ${room.room_number}`, category: type.name || 'Room', floor: Number(room.floor), price: Number(type.base_price || 0), capacity: Number(type.capacity || 1), description: room.description || type.description || '', status: statusFromApi(room.status), roomTypeId: type.id || room.room_type_id, guest: room.reservations?.[0]?.client?.full_name || null, services };
+}
+
+export async function fetchServices() {
+  const result = unwrap(await api.get('/api/v1/services'));
+  return (Array.isArray(result) ? result : []).map((service) => ({
+    id: service.id,
+    name: service.name,
+    description: service.description || '',
+    category: service.category || 'service',
+    isActive: service.is_active !== false && service.is_active !== 0,
+    roomTypes: (service.room_types || []).map((roomType) => ({
+      id: roomType.id,
+      name: roomType.name,
+      type: roomType.pivot?.type || 'optional',
+      price: roomType.pivot?.price != null ? Number(roomType.pivot.price) : null,
+    })),
+  }));
+}
+
+export async function fetchRoomTypes() {
+  const result = unwrap(await api.get('/api/v1/room-type'));
+  return (Array.isArray(result) ? result : []).map((roomType) => ({ id: roomType.id, name: roomType.name }));
+}
+
+export async function createService(payload) {
+  const response = await api.post('/api/v1/services', payload);
+  return response.data.service;
+}
+
+export async function updateService(id, payload) {
+  const response = await api.patch(`/api/v1/services/${id}`, payload);
+  return response.data.service;
+}
+
+export async function deleteService(id) {
+  await api.delete(`/api/v1/services/${id}`);
 }
 
 export async function fetchRooms() {
@@ -21,12 +65,29 @@ export async function fetchReservations() {
   return (Array.isArray(result) ? result : []).map(mapReservation);
 }
 
+function mapReservationServices(services = []) {
+  return (services || []).map((service) => ({
+    id: service.id,
+    name: service.name,
+    quantity: Number(service.pivot?.quantity || 1),
+    unitPrice: Number(service.pivot?.unit_price || 0),
+    totalPrice: Number(service.pivot?.total_price || 0),
+    status: service.pivot?.status || 'pending',
+  }));
+}
+
+function selectedServicesPayload(form) {
+  return Object.entries(form.selectedServices || {})
+    .map(([id, quantity]) => ({ id: Number(id), quantity: Math.max(1, Number(quantity) || 1) }));
+}
+
 function mapReservation(item) {
   return {
     id: String(item.id), guestName: item.client?.full_name || `${item.client?.first_name || ''} ${item.client?.last_name || ''}`.trim() || 'Guest',
     email: item.client?.user?.email || '', roomNumber: String(item.room?.room_number || ''), roomName: item.room?.room_type?.name || 'Room',
-    checkIn: String(item.check_in || '').slice(0, 10), checkOut: String(item.check_out || '').slice(0, 10), guests: Number(item.guests_count || 1),
+    checkIn: String(item.date_Debut || item.check_in || '').slice(0, 10), checkOut: String(item.date_Arrive || item.check_out || '').slice(0, 10), actualCheckIn: String(item.check_in || '').slice(0, 10), actualCheckOut: String(item.check_out || '').slice(0, 10), guests: Number(item.guests_count || 1),
     totalAmount: Number(item.total_amount || 0), status: statusFromApi(item.status), clientId: item.client_id, roomId: item.room_id,
+    services: mapReservationServices(item.services),
   };
 }
 
@@ -41,17 +102,23 @@ export async function createMyReservation(form, rooms) {
 
   const response = await api.post('/api/me/reservations', {
     room_id: room.id,
-    check_in: form.checkIn,
-    check_out: form.checkOut,
+    date_Debut: form.checkIn,
+    date_Arrive: form.checkOut,
     guests_count: Number(form.guests),
+    services: selectedServicesPayload(form),
   });
 
   return mapReservation(response.data.reservation);
 }
 
+export async function createMyClient(profile) {
+  const response = await api.post('/api/me/client', profile);
+  return response.data.client;
+}
+
 export async function fetchClients() {
   const result = unwrap(await api.get('/api/v1/clients'));
-  return (Array.isArray(result) ? result : []).map((item) => ({ id: item.id, userId: item.user_id, name: item.full_name || `${item.first_name} ${item.last_name}`.trim(), email: item.user?.email || '', phone: item.phone || '', tier: 'Guest', totalStays: item.reservations?.length || 0, totalSpent: 0, lastVisit: '', preferences: item.address || '' }));
+  return (Array.isArray(result) ? result : []).map((item) => ({ id: item.id, userId: item.user_id, name: item.full_name || `${item.first_name} ${item.last_name}`.trim(), email: item.user?.email || '', phone: item.phone || '', tier: 'Client', totalStays: item.reservations?.length || 0, totalSpent: 0, lastVisit: '', preferences: item.address || '' }));
 }
 
 export async function fetchCurrentUser() {
@@ -87,8 +154,7 @@ export async function createReservation(form, rooms, clients) {
   const room = rooms.find((item) => String(item.number) === String(form.roomNumber));
   if (!client) throw new Error('Add this guest to the guest registry before creating a reservation.');
   if (!room) throw new Error('Choose a room that exists in the database.');
-  const nights = Math.max(1, Math.round((new Date(form.checkOut) - new Date(form.checkIn)) / 86400000));
-  const response = await api.post('/api/v1/reservation', { client_id: client.id, room_id: room.id, check_in: form.checkIn, check_out: form.checkOut, guests_count: Number(form.guests), nights, status: statusToApi(form.status) });
+  const response = await api.post('/api/v1/reservation', { client_id: client.id, room_id: room.id, date_Debut: form.checkIn, date_Arrive: form.checkOut, guests_count: Number(form.guests), status: statusToApi(form.status), services: selectedServicesPayload(form) });
   const reservation = response.data.reservation;
-  return { id: String(reservation.id), guestName: client.name, email: client.email, roomNumber: room.number, roomName: room.name, checkIn: form.checkIn, checkOut: form.checkOut, guests: Number(form.guests), totalAmount: Number(reservation.total_amount), status: statusFromApi(reservation.status), clientId: client.id, roomId: room.id };
+  return { id: String(reservation.id), guestName: client.name, email: client.email, roomNumber: room.number, roomName: room.name, checkIn: form.checkIn, checkOut: form.checkOut, guests: Number(form.guests), totalAmount: Number(reservation.total_amount), status: statusFromApi(reservation.status), clientId: client.id, roomId: room.id, services: mapReservationServices(reservation.services) };
 }

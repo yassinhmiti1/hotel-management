@@ -19,7 +19,7 @@ export default function Customers({ customers }) {
     });
   }, [customers, tierFilter, searchQuery]);
 
-  const tierStyles = { Guest: 'bg-[#e0e7ec] text-[#18364a] border-[#cad1d7]' };
+  const tierStyles = { Client: 'bg-[#e0e7ec] text-[#18364a] border-[#cad1d7]' };
 
   return (
     <div className="space-y-8">
@@ -28,7 +28,7 @@ export default function Customers({ customers }) {
           HOSPITALITY NOTES &amp; PATRONS
         </p>
         <h1 className="font-serif-display mt-2 text-4xl font-normal text-[#18364a] sm:text-5xl">
-          Guest Registry
+          Client Registry
         </h1>
         <p className="mt-3 text-sm text-[#46545a] sm:text-base">
           Personal preferences, past stays, and bespoke touches recorded by our
@@ -40,7 +40,7 @@ export default function Customers({ customers }) {
         <div className="flex flex-wrap items-center gap-2">
           {[
             'All',
-            'Guest'
+            'Client'
           ].map((tier) => (
             <button
               key={tier}
@@ -62,7 +62,7 @@ export default function Customers({ customers }) {
             type="text"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Search guests or notes..."
+            placeholder="Search clients or notes..."
             className="w-full rounded-lg border border-[#cad1d7] bg-[#f3f6f8] py-2 pl-9 pr-3 text-xs text-[#18364a] placeholder-[#69757a] focus:border-[#18364a] focus:outline-none"
           />
         </div>
@@ -84,25 +84,25 @@ export default function Customers({ customers }) {
             </thead>
 
             <tbody className="divide-y divide-[#d6dbdf]/70">
-              {filteredCustomers.map((guest) => (
+              {filteredCustomers.map((client) => (
                 <tr
-                  key={guest.id}
+                  key={client.id}
                   className="transition-colors hover:bg-[#e0e7ec]/40"
                 >
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-3.5">
                       <div className="font-serif-display flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#cad1d7] bg-[#e0e7ec] text-base font-semibold text-[#18364a]">
-                        {guest.name
+                        {client.name
                           .split(' ')
                           .map((namePart) => namePart[0])
                           .join('')}
                       </div>
                       <div>
                         <p className="font-medium text-[#18364a]">
-                          {guest.name}
+                          {client.name}
                         </p>
                         <p className="text-xs text-[#69757a]">
-                          Last stay: {guest.lastVisit}
+                          Last stay: {client.lastVisit}
                         </p>
                       </div>
                     </div>
@@ -111,34 +111,34 @@ export default function Customers({ customers }) {
                   <td className="space-y-1 px-6 py-4 text-xs">
                     <div className="flex items-center gap-1.5 text-[#18364a]">
                       <Mail className="h-3.5 w-3.5 text-[#69757a]" />
-                      <span>{guest.email}</span>
+                      <span>{client.email}</span>
                     </div>
                     <div className="flex items-center gap-1.5 text-[#69757a]">
                       <Phone className="h-3.5 w-3.5 text-[#69757a]" />
-                      <span>{guest.phone}</span>
+                      <span>{client.phone}</span>
                     </div>
                   </td>
 
                   <td className="whitespace-nowrap px-6 py-4">
                     <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${tierStyles[guest.tier]}`}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${tierStyles[client.tier] || tierStyles.Client}`}
                     >
                       <Award className="h-3.5 w-3.5" />
-                      {guest.tier}
+                      {client.tier}
                     </span>
                   </td>
 
                   <td className="whitespace-nowrap px-6 py-4 text-xs">
                     <span className="font-semibold text-[#18364a]">
-                      {guest.totalStays} stays
+                      {client.totalStays} stays
                     </span>
                     <span className="block text-[#69757a]">
-                      €{guest.totalSpent.toLocaleString()}
+                      €{client.totalSpent.toLocaleString()}
                     </span>
                   </td>
 
                   <td className="max-w-sm px-6 py-4 text-xs leading-relaxed text-[#46545a]">
-                    “{guest.preferences}”
+                    “{client.preferences}”
                   </td>
                 </tr>
               ))}
@@ -149,7 +149,7 @@ export default function Customers({ customers }) {
                     colSpan="5"
                     className="px-6 py-12 text-center text-sm text-[#69757a]"
                   >
-                    No guest profiles found matching your search.
+                    No client profiles found matching your search.
                   </td>
                 </tr>
               )}

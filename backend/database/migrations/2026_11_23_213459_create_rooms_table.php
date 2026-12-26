@@ -19,6 +19,7 @@ return new class extends Migration
             $table->enum('status', ['available', 'occupied', 'maintenance', 'out_of_service'])
                 ->default('available');
             $table->text('description')->nullable();
+            $table->string('image_path')->nullable();
             $table->timestamps();
 
             $table->index('status');

@@ -1,10 +1,11 @@
-import { BedDouble, CalendarDays, LayoutDashboard, Users, X, Plus, Hotel } from 'lucide-react';
+import { BedDouble, CalendarDays, LayoutDashboard, Sparkles, Users, X, Plus, Hotel } from 'lucide-react';
 
 const items = [
   { id: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard },
   { id: 'rooms', label: 'Rooms & suites', Icon: BedDouble },
+  { id: 'services', label: 'Services & games', Icon: Sparkles },
   { id: 'reservations', label: 'Reservations', Icon: CalendarDays },
-  { id: 'customers', label: 'Guests', Icon: Users }
+  { id: 'customers', label: 'Clients', Icon: Users }
 ];
 
 export default function Sidebar({ activeTab, setActiveTab, mobileOpen, setMobileOpen, onOpenBooking, role, currentUser }) {

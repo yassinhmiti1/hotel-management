@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class RoomTypes extends Model
@@ -24,5 +25,12 @@ class RoomTypes extends Model
     public function rooms(): HasMany
     {
         return $this->hasMany(Rooms::class, 'room_type_id');
+    }
+
+    public function services(): BelongsToMany
+    {
+        return $this->belongsToMany(Services::class, 'room_type_services', 'room_type_id', 'service_id')
+            ->withPivot('type', 'price')
+            ->withTimestamps();
     }
 }

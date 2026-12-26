@@ -74,5 +74,11 @@ class DatabaseSeeder extends Seeder
                 ],
             );
         }
+
+        $this->call([
+            ServiceSeeder::class,
+            RoomTypeServiceSeeder::class,
+            ReservationServiceSeeder::class,
+        ]);
     }
 }
